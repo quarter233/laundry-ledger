@@ -1,0 +1,2636 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f6fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="四人宿舍洗衣机记账与月底结算，本地保存，不用每次转账。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="洗衣账本">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%232563eb'/%3E%3Ccircle cx='32' cy='35' r='13' fill='none' stroke='white' stroke-width='4'/%3E%3Ccircle cx='32' cy='35' r='4.5' fill='white'/%3E%3Crect x='18' y='14' width='28' height='5' rx='2.5' fill='white' opacity='.7'/%3E%3C/svg%3E">
+<title>洗衣账本 · 四人间月底一结</title>
+<style>
+  :root {
+    --bg: #f3f6fb;
+    --bg-deep: #e8eef8;
+    --surface: #ffffff;
+    --surface-2: #f6f8fc;
+    --text: #0d1b2a;
+    --muted: #5b6b7f;
+    --faint: #8b9bb0;
+    --line: #e4eaf3;
+    --accent: #2563eb;
+    --accent-soft: #eaf1ff;
+    --accent-ink: #1d4ed8;
+    --amber: #b45309;
+    --amber-soft: #fff7e6;
+    --danger: #d92d20;
+    --hero-a: #0a2745;
+    --hero-b: #0f3f5e;
+    --hero-c: #0e5a62;
+    --shadow: 0 14px 34px rgba(18, 38, 63, .07);
+    --shadow-soft: 0 4px 14px rgba(18, 38, 63, .04);
+    --radius: 22px;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  html { -webkit-text-size-adjust: 100%; }
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    min-height: 100dvh;
+    color: var(--text);
+    background:
+      radial-gradient(900px 520px at 8% -8%, #dbeafe 0%, rgba(219, 234, 254, 0) 58%),
+      radial-gradient(760px 460px at 100% 0%, #ccfbf1 0%, rgba(204, 251, 241, 0) 52%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+    background-attachment: fixed;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  button, input, select { font: inherit; color: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible, select:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  body.sheet-open { overflow: hidden; }
+
+  .app {
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 0 18px calc(104px + env(safe-area-inset-bottom));
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: calc(14px + env(safe-area-inset-top)) 0 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark {
+    width: 38px; height: 38px; border-radius: 13px; flex: none;
+    display: grid; place-items: center; color: #fff;
+    background: linear-gradient(145deg, #1d4ed8, #0f766e);
+    box-shadow: 0 6px 16px rgba(29, 78, 216, .24);
+  }
+  .brand-mark .ic { width: 22px; height: 22px; }
+  .brand-text { display: flex; flex-direction: column; min-width: 0; }
+  .brand-text b { font-size: 17px; font-weight: 750; letter-spacing: -.3px; }
+  .brand-text span { font-size: 10.5px; color: var(--faint); letter-spacing: .08em; margin-top: 1px; }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 13px; flex: none;
+    display: grid; place-items: center; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .72); color: var(--muted);
+    cursor: pointer; transition: background .18s, color .18s;
+  }
+  .icon-btn:hover { color: var(--text); background: var(--surface); }
+
+  .ic { width: 20px; height: 20px; display: block; }
+
+  /* ---------- month bar ---------- */
+  .monthbar {
+    display: flex; align-items: center; gap: 2px;
+    margin: 10px 0 14px; padding: 4px;
+    background: rgba(255, 255, 255, .76);
+    border: 1px solid rgba(228, 234, 243, .9);
+    border-radius: 999px;
+    box-shadow: var(--shadow-soft);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  }
+  .monthbar button {
+    border: 0; background: transparent; cursor: pointer; color: var(--muted);
+    border-radius: 999px; display: grid; place-items: center;
+  }
+  .monthbar .arrow { width: 36px; height: 34px; flex: none; }
+  .monthbar .arrow:disabled { opacity: .3; cursor: default; }
+  .monthbar .arrow:not(:disabled):active { background: var(--surface-2); }
+  .month-label {
+    flex: 1; min-width: 0; height: 34px; font-size: 14px; font-weight: 650;
+    color: var(--text) !important; letter-spacing: .01em;
+  }
+  .month-label small {
+    font-size: 10px; font-weight: 600; color: var(--accent);
+    background: var(--accent-soft); border-radius: 999px;
+    padding: 2px 7px; margin-left: 6px; vertical-align: 1px;
+  }
+
+  /* ---------- hero ---------- */
+  .hero {
+    position: relative; overflow: hidden; color: #fff;
+    padding: 20px 20px 15px; border-radius: 26px;
+    background: linear-gradient(128deg, var(--hero-a) 0%, var(--hero-b) 56%, var(--hero-c) 110%);
+    box-shadow: 0 18px 38px rgba(10, 39, 69, .22);
+  }
+  .hero::before {
+    content: ""; position: absolute; width: 230px; height: 230px;
+    right: -92px; top: -118px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(45, 212, 191, .48), rgba(45, 212, 191, 0) 68%);
+  }
+  .hero::after {
+    content: ""; position: absolute; width: 240px; height: 240px;
+    left: -110px; bottom: -150px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(96, 165, 250, .38), rgba(96, 165, 250, 0) 68%);
+  }
+  .hero > * { position: relative; z-index: 1; }
+  .hero-top {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 600; letter-spacing: .12em;
+    color: rgba(255, 255, 255, .68);
+  }
+  .hero-tag {
+    letter-spacing: 0; color: rgba(255, 255, 255, .82);
+    background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .14);
+    padding: 3px 8px; border-radius: 999px; font-size: 10.5px;
+  }
+  .hero-main {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 16px; margin: 13px 0 4px;
+  }
+  .hero-count { display: flex; align-items: baseline; gap: 7px; line-height: 1; }
+  .hero-count b {
+    font-size: clamp(52px, 15vw, 68px); font-weight: 800;
+    letter-spacing: -.055em; font-variant-numeric: tabular-nums;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, .18);
+  }
+  .hero-count span { font-size: 13px; color: rgba(255, 255, 255, .66); }
+  .hero-stats { display: flex; flex-direction: column; gap: 9px; text-align: right; padding-bottom: 5px; }
+  .hero-stats div { display: flex; flex-direction: column; gap: 1px; }
+  .hero-stats span { font-size: 10.5px; color: rgba(255, 255, 255, .6); letter-spacing: .04em; }
+  .hero-stats b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hero-foot {
+    display: flex; align-items: center; gap: 7px;
+    margin-top: 9px; padding-top: 11px;
+    border-top: 1px solid rgba(255, 255, 255, .13);
+    font-size: 11.5px; color: rgba(255, 255, 255, .66);
+  }
+  .pulse-dot {
+    width: 6px; height: 6px; border-radius: 50%; flex: none;
+    background: #7dd3fc; box-shadow: 0 0 0 4px rgba(125, 211, 252, .13);
+  }
+
+  /* ---------- sections ---------- */
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin: 24px 2px 10px;
+  }
+  .section-head h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.2px; }
+  .section-head .link {
+    border: 0; background: none; color: var(--accent); font-size: 12.5px;
+    font-weight: 650; cursor: pointer; padding: 4px 2px;
+  }
+  .section-head .link:active { opacity: .6; }
+
+  .member-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px;
+  }
+  .member-card {
+    position: relative; display: flex; flex-direction: column; gap: 8px;
+    min-height: 134px; padding: 14px 15px 13px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow-soft);
+    cursor: pointer; user-select: none; -webkit-user-select: none;
+    transition: transform .16s ease, border-color .2s, box-shadow .2s;
+  }
+  .member-card:active { transform: scale(.968); }
+  .member-card.flash {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow-soft);
+  }
+  .member-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%; flex: none;
+    display: grid; place-items: center;
+    background: var(--cs, #eaf1ff); color: var(--c, #2563eb);
+    font-size: 14px; font-weight: 750; letter-spacing: -.02em;
+  }
+  .avatar.sm { width: 30px; height: 30px; font-size: 12px; }
+  .avatar.xs { width: 21px; height: 21px; font-size: 10px; }
+  .badge-member {
+    flex: none; font-size: 9.5px; font-weight: 700; line-height: 1.5;
+    color: var(--amber); background: #fef3c7; border: 1px solid #fde68a;
+    padding: 1px 6px; border-radius: 999px;
+  }
+  .edit-btn {
+    margin-left: auto; width: 26px; height: 26px; flex: none;
+    display: grid; place-items: center; border-radius: 9px;
+    border: 1px solid transparent; background: transparent; color: var(--faint);
+    cursor: pointer;
+  }
+  .edit-btn .ic { width: 16px; height: 16px; }
+  .edit-btn:hover { background: var(--surface-2); color: var(--muted); }
+  .member-name {
+    font-size: 15px; font-weight: 680; letter-spacing: -.2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+  .member-count { display: flex; align-items: baseline; gap: 4px; margin-top: auto; }
+  .member-count b {
+    font-size: 27px; font-weight: 780; letter-spacing: -.04em;
+    font-variant-numeric: tabular-nums; line-height: 1.1;
+  }
+  .member-count span { font-size: 10.5px; color: var(--faint); }
+  .member-count em {
+    font-style: normal; margin-left: auto; font-size: 10.5px;
+    color: var(--faint); font-variant-numeric: tabular-nums;
+  }
+
+  .tip-card {
+    display: flex; align-items: center; gap: 10px; margin-top: 12px;
+    padding: 12px 13px; border-radius: 16px;
+    background: var(--amber-soft); border: 1px solid #fde9be;
+  }
+  .tip-card .tip-ic {
+    width: 26px; height: 26px; border-radius: 50%; flex: none;
+    display: grid; place-items: center; background: #fef3c7; color: var(--amber);
+    font-size: 13px; font-weight: 800;
+  }
+  .tip-card div { flex: 1; min-width: 0; }
+  .tip-card b { display: block; font-size: 12.5px; color: #92400e; }
+  .tip-card p { margin: 1px 0 0; font-size: 11px; color: #a16207; }
+  .tip-card button {
+    flex: none; border: 0; border-radius: 9px; background: #f59e0b; color: #fff;
+    font-size: 11px; font-weight: 700; padding: 7px 9px; cursor: pointer;
+  }
+
+  /* ---------- list ---------- */
+  .list {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-soft);
+  }
+  .row {
+    display: flex; align-items: center; gap: 11px;
+    padding: 12px 14px; border-bottom: 1px solid var(--line);
+    cursor: pointer; background: transparent;
+    transition: background .15s;
+  }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: var(--surface-2); }
+  .row:active { background: var(--surface-2); }
+  .row-main { flex: 1; min-width: 0; }
+  .row-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13.5px; font-weight: 620; }
+  .row-title > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-note {
+    flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; font-size: 10px; font-weight: 500; color: var(--muted);
+    background: var(--surface-2); border: 1px solid var(--line);
+    padding: 1px 5px; border-radius: 5px;
+  }
+  .row-sub { margin-top: 2px; font-size: 10.5px; color: var(--faint); }
+  .row-amt { flex: none; font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+  .empty-card {
+    padding: 30px 22px 26px; text-align: center;
+    background: var(--surface); border: 1px dashed #cfdae8; border-radius: 20px;
+  }
+  .empty-ic {
+    width: 54px; height: 54px; margin: 0 auto 11px; border-radius: 50%;
+    display: grid; place-items: center; color: var(--faint); background: var(--surface-2);
+  }
+  .empty-ic .ic { width: 25px; height: 25px; }
+  .empty-card h3 { margin: 0 0 3px; font-size: 14px; font-weight: 700; }
+  .empty-card p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .empty-card .btn { margin-top: 14px; }
+
+  /* ---------- cards / summary ---------- */
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow-soft);
+  }
+  .card + .card { margin-top: 12px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .card-head h2 { margin: 0; font-size: 14.5px; font-weight: 700; }
+  .chip {
+    font-size: 10px; font-weight: 650; color: var(--muted);
+    background: var(--surface-2); border: 1px solid var(--line);
+    padding: 3px 8px; border-radius: 999px;
+  }
+  .chip.accent { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+
+  .settle-card {
+    position: relative; overflow: hidden;
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+  }
+  .settle-card::after {
+    content: ""; position: absolute; width: 180px; height: 180px; right: -90px; top: -100px;
+    border-radius: 50%; background: radial-gradient(circle, rgba(37, 99, 235, .09), rgba(37, 99, 235, 0) 70%);
+    pointer-events: none;
+  }
+  .settle-card > * { position: relative; z-index: 1; }
+  .settle-amount { display: flex; align-items: baseline; gap: 8px; margin: 9px 0 1px; }
+  .settle-amount b {
+    font-size: 39px; font-weight: 800; letter-spacing: -.045em;
+    font-variant-numeric: tabular-nums; line-height: 1.12;
+  }
+  .settle-amount span { font-size: 11.5px; color: var(--muted); }
+  .settle-desc { margin: 0 0 14px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .settle-desc b { color: var(--text); }
+  .settle-list { border-top: 1px solid var(--line); margin-bottom: 15px; }
+  .settle-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid var(--line);
+  }
+  .settle-row:last-child { border-bottom: 0; }
+  .settle-row .grow { flex: 1; min-width: 0; }
+  .settle-row .grow b { display: block; font-size: 13px; font-weight: 620; }
+  .settle-row .grow small { display: block; margin-top: 1px; font-size: 10.5px; color: var(--faint); }
+  .settle-owe { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .settle-owe.zero { color: var(--faint); font-weight: 500; }
+  .settle-owe.payer { color: var(--muted); font-weight: 500; font-size: 11px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border: 0; border-radius: 13px; padding: 12px 15px;
+    font-size: 13.5px; font-weight: 680; cursor: pointer;
+    transition: transform .12s ease, opacity .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(.975); }
+  .btn.primary { background: var(--accent); color: #fff; box-shadow: 0 6px 16px rgba(37, 99, 235, .22); }
+  .btn.ghost { background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+  .btn.soft { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); font-weight: 620; }
+  .btn.danger-text { color: var(--danger); }
+  .btn.block { width: 100%; margin-top: 10px; }
+  .btn .ic { width: 17px; height: 17px; }
+  .btn-row { display: flex; gap: 9px; }
+  .btn-row .btn { flex: 1; min-width: 0; }
+  .fine {
+    margin: 12px 1px 0; font-size: 10.5px; line-height: 1.65;
+    color: var(--faint);
+  }
+  .fine.center { text-align: center; }
+
+  .bar-row {
+    display: grid; grid-template-columns: 62px minmax(0, 1fr) 52px;
+    align-items: center; gap: 10px; padding: 6px 0;
+  }
+  .bar-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .bar-fill {
+    display: block;
+    height: 100%; width: var(--w, 0%); border-radius: 999px;
+    background: var(--c, var(--accent)); transition: width .45s cubic-bezier(.2, .7, .2, 1);
+    min-width: 0;
+  }
+  .bar-val { text-align: right; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ---------- history ---------- */
+  .filter-row {
+    display: flex; gap: 7px; overflow-x: auto; padding: 2px 1px 12px;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .filter-row::-webkit-scrollbar { display: none; }
+  .filter-chip {
+    flex: none; border: 1px solid var(--line); background: var(--surface);
+    color: var(--muted); font-size: 12px; font-weight: 620;
+    padding: 7px 12px; border-radius: 999px; cursor: pointer;
+  }
+  .filter-chip.on { background: var(--text); color: var(--surface); border-color: var(--text); }
+  .group-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin: 18px 3px 7px; font-size: 20px;
+  }
+  .group-head span:first-child { font-size: 11.5px; font-weight: 650; color: var(--muted); letter-spacing: .02em; }
+  .group-head span:last-child { font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .group-head:first-child { margin-top: 2px; }
+  .time-col { flex: none; width: 37px; font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .history-total {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 14px; padding: 13px 16px;
+    border-radius: 15px; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .6); font-size: 11.5px; color: var(--muted);
+  }
+  .history-total b { color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  /* ---------- tab bar ---------- */
+  .tabbar {
+    position: fixed; z-index: 40; left: 50%; bottom: 0; transform: translateX(-50%);
+    width: min(100%, 600px);
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    padding: 7px 20px calc(7px + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, .88);
+    border-top: 1px solid rgba(228, 234, 243, .9);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+  }
+  .tab {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    border: 0; background: transparent; color: var(--faint);
+    font-size: 10px; font-weight: 650; padding: 2px 0 1px;
+    border-radius: 13px; cursor: pointer;
+  }
+  .tab-ic {
+    width: 36px; height: 26px; display: grid; place-items: center;
+    border-radius: 9px; transition: background .18s, color .18s;
+  }
+  .tab-ic .ic { width: 20px; height: 20px; }
+  .tab.active { color: var(--accent); }
+  .tab.active .tab-ic { background: var(--accent-soft); }
+  .tab:active { opacity: .7; }
+
+  /* ---------- sheet ---------- */
+  .sheet-layer { position: fixed; z-index: 60; inset: 0; }
+  .backdrop {
+    position: absolute; inset: 0; background: rgba(7, 16, 30, .46);
+    opacity: 0; transition: opacity .24s ease;
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  }
+  .sheet-layer.open .backdrop { opacity: 1; }
+  .sheet {
+    position: absolute; left: 50%; bottom: 0;
+    width: min(100%, 600px); max-height: 92vh; max-height: 92dvh;
+    transform: translate(-50%, 100%);
+    transition: transform .28s cubic-bezier(.32, .72, 0, 1);
+    background: var(--surface);
+    border-radius: 26px 26px 0 0;
+    box-shadow: 0 -18px 60px rgba(5, 15, 30, .22);
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 7px 20px calc(22px + env(safe-area-inset-bottom));
+    outline: none;
+  }
+  .sheet-layer.open .sheet { transform: translate(-50%, 0); }
+  .grab {
+    width: 38px; height: 4px; border-radius: 999px;
+    background: var(--line); margin: 4px auto 6px;
+  }
+  .sheet-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 6px 0 12px;
+  }
+  .sheet-head h2 { margin: 0; font-size: 18px; font-weight: 750; letter-spacing: -.3px; }
+  .sheet-head p { margin: 2px 0 0; font-size: 11.5px; color: var(--faint); }
+  .sheet-close {
+    width: 34px; height: 34px; flex: none; border-radius: 50%;
+    display: grid; place-items: center; border: 0;
+    background: var(--surface-2); color: var(--muted); cursor: pointer;
+  }
+  .sheet-close .ic { width: 17px; height: 17px; }
+
+  .welcome {
+    margin: 2px 0 18px; padding: 17px 16px;
+    border-radius: 18px; background:
+      radial-gradient(320px 160px at 100% 0%, rgba(45, 212, 191, .18), transparent 70%),
+      linear-gradient(135deg, #0b2a4a, #0e5a62);
+    color: #fff;
+  }
+  .welcome h2 { margin: 0 0 5px; font-size: 19px; font-weight: 760; letter-spacing: -.3px; }
+  .welcome p { margin: 0; font-size: 12px; line-height: 1.65; color: rgba(255, 255, 255, .76); }
+  .welcome .mini-steps { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 11px; }
+  .welcome .mini-steps span {
+    font-size: 10px; color: rgba(255, 255, 255, .86);
+    background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .14);
+    padding: 4px 8px; border-radius: 999px;
+  }
+
+  .group { margin: 0 0 18px; padding: 0; }
+  .group-head2 {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 10px; margin: 0 1px 9px;
+  }
+  .group-head2 h3 { margin: 0; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+  .group-head2 span { font-size: 10px; color: var(--faint); }
+
+  .member-edit-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 0; border-bottom: 1px solid var(--line);
+  }
+  .member-edit-row:last-child { border-bottom: 0; }
+  .member-edit-row input {
+    flex: 1; min-width: 0; height: 42px; padding: 0 12px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--surface-2); color: var(--text);
+    font-size: 16px; outline: none;
+  }
+  .member-edit-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
+
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 13px; }
+  .field > span { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .field input, .field select {
+    width: 100%; height: 46px; padding: 0 12px;
+    border: 1px solid var(--line); border-radius: 13px;
+    background: var(--surface-2); color: var(--text);
+    font-size: 16px; outline: none; -webkit-appearance: none; appearance: none;
+  }
+  .field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238b9bb0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 13px center;
+    padding-right: 34px;
+  }
+  .field input:focus, .field select:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+    background-color: var(--surface);
+  }
+  .field input::placeholder { color: var(--faint); }
+  .field .hint { font-size: 10px; color: var(--faint); margin-top: -1px; }
+
+  .seg {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    padding: 4px; background: var(--surface-2);
+    border: 1px solid var(--line); border-radius: 13px;
+  }
+  .seg label { position: relative; display: block; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span {
+    display: flex; align-items: center; justify-content: center;
+    height: 37px; border-radius: 9px; font-size: 12.5px; font-weight: 650;
+    color: var(--muted); cursor: pointer; transition: background .15s, color .15s;
+  }
+  .seg input:checked + span {
+    background: var(--surface); color: var(--text);
+    box-shadow: 0 1px 5px rgba(18, 38, 63, .1);
+  }
+
+  .member-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .pick { position: relative; display: block; cursor: pointer; }
+  .pick input { position: absolute; opacity: 0; pointer-events: none; }
+  .pick-inner {
+    display: flex; align-items: center; gap: 7px; padding: 8px 9px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--surface-2); font-size: 12px; font-weight: 620;
+    transition: border-color .15s, background .15s, color .15s;
+  }
+  .pick-inner .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick input:checked + .pick-inner {
+    border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink);
+  }
+
+  .data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .data-grid .btn { font-size: 12px; padding: 11px 8px; }
+
+  /* ---------- sync ---------- */
+  .sync-box {
+    border: 1px solid var(--line); border-radius: 14px;
+    background: var(--surface-2); padding: 13px;
+  }
+  .sync-line { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 650; }
+  .sync-line .sync-time { margin-left: auto; font-size: 10.5px; font-weight: 500; color: var(--faint); }
+  .sync-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .sync-dot.on { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, .14); }
+  .sync-dot.err { background: var(--danger); box-shadow: 0 0 0 3px rgba(220, 38, 38, .12); }
+  .sync-box p { margin: 7px 0 10px; }
+  .sync-box .sync-error { color: var(--danger); }
+    .sync-group { margin-top: 20px; }
+  .sync-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .sync-actions .btn { font-size: 12px; padding: 10px 8px; }
+  .sync-link {
+    display: inline-block; margin-top: 9px; padding: 3px 0;
+    border: 0; background: none; color: var(--danger);
+    font-size: 11.5px; font-weight: 650; cursor: pointer;
+  }
+  .sync-intro {
+    border: 1px solid var(--line); border-radius: 14px;
+    background: var(--surface-2); padding: 12px 13px; margin-bottom: 15px;
+    font-size: 11.5px; line-height: 1.65; color: var(--muted);
+  }
+  .sync-intro b { color: var(--text); }
+  .sync-intro .warn { color: var(--amber); }
+  .field textarea {
+    width: 100%; min-height: 76px; padding: 11px 12px;
+    border: 1px solid var(--line); border-radius: 13px;
+    background: var(--surface-2); color: var(--text);
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    outline: none; resize: vertical;
+  }
+  .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
+  .field textarea::placeholder { color: var(--faint); }
+  .form-error { min-height: 16px; margin: 2px 0 10px; color: var(--danger); font-size: 11.5px; line-height: 1.5; }
+  .sql {
+    margin: 8px 0; padding: 10px; max-height: 160px; overflow: auto;
+    border-radius: 10px; background: #0b1220; color: #c7d2fe;
+    font: 10px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre; -webkit-overflow-scrolling: touch;
+  }
+  .sql-copy { margin-bottom: 10px; }
+
+  details.how {
+    margin-top: 14px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--surface-2); padding: 0 13px;
+  }
+  details.how summary {
+    padding: 12px 0; font-size: 12px; font-weight: 650; color: var(--muted);
+    cursor: pointer; list-style: none;
+  }
+  details.how summary::-webkit-details-marker { display: none; }
+  details.how summary::after { content: "＋"; float: right; color: var(--faint); }
+  details.how[open] summary::after { content: "－"; }
+  details.how p { margin: 0 0 9px; font-size: 11px; line-height: 1.65; color: var(--muted); }
+  details.how p:last-child { margin-bottom: 13px; }
+
+  /* ---------- toast ---------- */
+  .toast {
+    position: fixed; z-index: 90; left: 50%;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 10px);
+    display: flex; align-items: center; gap: 12px;
+    max-width: min(92vw, 520px); padding: 11px 13px 11px 15px;
+    border-radius: 14px; background: #0d1b2a; color: #fff;
+    font-size: 12.5px; line-height: 1.4; box-shadow: 0 14px 36px rgba(4, 12, 24, .3);
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast button {
+    flex: none; border: 0; background: transparent; color: #93c5fd;
+    font-size: 12.5px; font-weight: 700; cursor: pointer; padding: 2px 3px;
+  }
+
+  @media (max-width: 350px) {
+    .app { padding-left: 12px; padding-right: 12px; }
+    .hero { padding-left: 16px; padding-right: 16px; }
+    .member-card { padding: 12px; min-height: 126px; }
+    .member-count b { font-size: 24px; }
+    .bar-row { grid-template-columns: 54px minmax(0, 1fr) 48px; gap: 7px; }
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #070d17;
+      --bg-deep: #0a1220;
+      --surface: #101827;
+      --surface-2: #16202f;
+      --text: #e8eef7;
+      --muted: #9aa8bb;
+      --faint: #6f7f95;
+      --line: #1f2b3d;
+      --accent: #6290ff;
+      --accent-soft: #14284d;
+      --accent-ink: #8fb1ff;
+      --amber: #fbbf24;
+      --amber-soft: #2a2008;
+      --danger: #ff6b6b;
+      --shadow: 0 14px 34px rgba(0, 0, 0, .28);
+      --shadow-soft: 0 4px 14px rgba(0, 0, 0, .2);
+    }
+    body {
+      background:
+        radial-gradient(900px 520px at 8% -8%, #0d2346 0%, rgba(13, 35, 70, 0) 58%),
+        radial-gradient(760px 460px at 100% 0%, #063c3a 0%, rgba(6, 60, 58, 0) 52%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+    }
+    .icon-btn { background: rgba(22, 32, 47, .72); }
+    .monthbar { background: rgba(16, 24, 39, .78); border-color: var(--line); }
+    .badge-member { background: #3a2a08; color: #fbbf24; border-color: #5a3f0a; }
+    .tip-card { background: #241a06; border-color: #3a2a08; }
+    .tip-card b { color: #fcd34d; }
+    .tip-card p { color: #d9a441; }
+    .tip-card .tip-ic { background: #3a2a08; }
+    .empty-card { border-color: #2a374b; }
+    .settle-card { background: linear-gradient(180deg, var(--surface) 0%, #131d2d 100%); }
+    .settle-card::after { background: radial-gradient(circle, rgba(98, 144, 255, .12), rgba(98, 144, 255, 0) 70%); }
+    .tabbar { background: rgba(10, 16, 26, .9); border-top-color: var(--line); }
+    .toast { background: #e8eef7; color: #0b1220; }
+    .toast button { color: #1d4ed8; }
+    .history-total { background: rgba(22, 32, 47, .5); }
+    .field select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236f7f95' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      transition-duration: .001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="3" width="16" height="18" rx="3.2"></rect>
+            <circle cx="12" cy="13.2" r="4.1"></circle>
+            <path d="M8 6.2h.01M11 6.2h.01"></path>
+            <circle cx="12" cy="13.2" r="1.1" fill="currentColor" stroke="none"></circle>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <b>洗衣账本</b>
+          <span>四个人 · 月底一结</span>
+        </div>
+      </div>
+      <button class="icon-btn" data-action="open-settings" aria-label="设置">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path>
+          <circle cx="16" cy="7" r="2.2"></circle>
+          <circle cx="8" cy="17" r="2.2"></circle>
+        </svg>
+      </button>
+    </header>
+
+    <div class="monthbar" aria-label="选择月份">
+      <button class="arrow" id="btn-prev" data-action="prev-month" aria-label="上个月">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>
+      </button>
+      <button class="month-label" id="month-label" data-action="this-month" aria-label="回到本月">本月</button>
+      <button class="arrow" id="btn-next" data-action="next-month" aria-label="下个月">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg>
+      </button>
+    </div>
+
+    <main>
+      <section class="view" id="view-home">
+        <div id="home-content"></div>
+      </section>
+      <section class="view" id="view-summary" hidden>
+        <div id="summary-content"></div>
+      </section>
+      <section class="view" id="view-history" hidden>
+        <div id="history-content"></div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="tabbar" aria-label="主导航">
+    <button class="tab active" data-action="tab" data-tab="home" aria-selected="true">
+      <span class="tab-ic">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.7L12 3l9 7.7V20a1 1 0 0 1-1 1h-5v-6.6H9V21H4a1 1 0 0 1-1-1z"></path></svg>
+      </span>
+      <span>记账</span>
+    </button>
+    <button class="tab" data-action="tab" data-tab="summary" aria-selected="false">
+      <span class="tab-ic">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6M9 16h3"></path></svg>
+      </span>
+      <span>月结</span>
+    </button>
+    <button class="tab" data-action="tab" data-tab="history" aria-selected="false">
+      <span class="tab-ic">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"></path><circle cx="3.5" cy="6" r="1"></circle><circle cx="3.5" cy="12" r="1"></circle><circle cx="3.5" cy="18" r="1"></circle></svg>
+      </span>
+      <span>明细</span>
+    </button>
+  </nav>
+
+  <div class="sheet-layer" id="sheet-layer" hidden>
+    <div class="backdrop" data-action="close-sheet"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="操作面板" tabindex="-1">
+      <div class="grab"></div>
+      <div id="sheet-content"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span id="toast-msg"></span>
+    <button id="toast-action" data-action="toast-action" hidden>撤销</button>
+  </div>
+
+  <input type="file" id="import-file" accept="application/json,.json" hidden>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===== CORE_START ===== */
+  const TZ = 'Asia/Shanghai';
+  const COLORS = ['#2563eb', '#0d9488', '#d97706', '#db2777'];
+  const fmtCache = new Map();
+
+  function uid() {
+    try {
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+      }
+    } catch (_) { /* ignore */ }
+    return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+  }
+
+  function clampInt(value, min, max, fallback) {
+    const n = Math.round(Number(value));
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function formatter(opts) {
+    const key = JSON.stringify(opts);
+    let f = fmtCache.get(key);
+    if (!f) {
+      f = new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: TZ }, opts));
+      fmtCache.set(key, f);
+    }
+    return f;
+  }
+
+  function zonedParts(input, opts) {
+    const d = input instanceof Date ? input : new Date(input);
+    if (!d || Number.isNaN(d.getTime())) return null;
+    const parts = formatter(opts).formatToParts(d);
+    const out = {};
+    for (const p of parts) if (p.type !== 'literal') out[p.type] = p.value;
+    return out;
+  }
+
+  function monthKeyOf(input) {
+    const p = zonedParts(input, { year: 'numeric', month: '2-digit' });
+    return p ? p.year + '-' + p.month : '';
+  }
+
+  function dateKeyOf(input) {
+    const p = zonedParts(input, { year: 'numeric', month: '2-digit', day: '2-digit' });
+    return p ? p.year + '-' + p.month + '-' + p.day : '';
+  }
+
+  function timeLabel(input) {
+    const p = zonedParts(input, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    return p ? p.hour + ':' + p.minute : '--:--';
+  }
+
+  function monthLabel(key) {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(key));
+    if (!m) return String(key);
+    return Number(m[1]) + '年' + Number(m[2]) + '月';
+  }
+
+  function shiftMonth(key, delta) {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(key));
+    if (!m) return key;
+    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1 + delta, 1));
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+  }
+
+  function formatMoney(cents) {
+    const n = Number(cents);
+    if (!Number.isFinite(n)) return '¥0.00';
+    const neg = n < 0;
+    const abs = Math.abs(Math.round(n));
+    const yuan = Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + '¥' + yuan + '.' + String(abs % 100).padStart(2, '0');
+  }
+
+  function splitCents(total, n, startIndex) {
+    const count = Math.max(1, Math.floor(n) || 1);
+    const sum = Math.max(0, Math.round(Number(total) || 0));
+    const base = Math.floor(sum / count);
+    let rem = sum - base * count;
+    const out = new Array(count).fill(base);
+    let i = ((Math.floor(startIndex || 0) % count) + count) % count;
+    while (rem > 0) {
+      out[i] += 1;
+      i = (i + 1) % count;
+      rem -= 1;
+    }
+    return out;
+  }
+
+  function defaultState() {
+    return {
+      version: 1,
+      createdAt: new Date().toISOString(),
+      onboarded: false,
+      members: [
+        { id: 'm1', name: '我', color: COLORS[0] },
+        { id: 'm2', name: '室友 A', color: COLORS[1] },
+        { id: 'm3', name: '室友 B', color: COLORS[2] },
+        { id: 'm4', name: '室友 C', color: COLORS[3] }
+      ],
+      settings: { priceCents: 400, payerId: 'm1', mode: 'per_use', monthlyFeeCents: 0 },
+      entries: []
+    };
+  }
+
+  function normalizeState(raw) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.members) || raw.members.length === 0) {
+      throw new Error('不是有效的账本数据');
+    }
+    const usedIds = new Set();
+    const usedNames = new Set();
+    const members = raw.members.slice(0, 12).map(function (m, i) {
+      const src = m && typeof m === 'object' ? m : {};
+      let id = src.id == null || String(src.id).trim() === '' ? 'm' + (i + 1) : String(src.id).trim().slice(0, 40);
+      while (usedIds.has(id)) id = id + '_' + (i + 1);
+      usedIds.add(id);
+      let name = String(src.name == null ? '' : src.name).trim().slice(0, 12) || '成员 ' + (i + 1);
+      if (usedNames.has(name)) {
+        let k = 2;
+        while (usedNames.has(name + ' ' + k)) k += 1;
+        name = name + ' ' + k;
+      }
+      usedNames.add(name);
+      return { id: id, name: name, color: COLORS[i % COLORS.length] };
+    });
+
+    const ids = new Set(members.map(function (m) { return m.id; }));
+    const entryIds = new Set();
+    const entries = [];
+    const rawEntries = Array.isArray(raw.entries) ? raw.entries : [];
+    for (const e of rawEntries) {
+      if (!e || typeof e !== 'object' || !ids.has(String(e.memberId))) continue;
+      const cents = Math.round(Number(e.cents));
+      if (!Number.isFinite(cents) || cents <= 0 || cents > 1000000) continue;
+      const d = new Date(e.at);
+      if (Number.isNaN(d.getTime())) continue;
+      let id = e.id == null || String(e.id).trim() === '' ? uid() : String(e.id).trim().slice(0, 60);
+      while (entryIds.has(id)) id = uid();
+      entryIds.add(id);
+      entries.push({
+        id: id,
+        memberId: String(e.memberId),
+        at: d.toISOString(),
+        cents: cents,
+        note: String(e.note == null ? '' : e.note).trim().slice(0, 20)
+      });
+    }
+
+    const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+    const payerId = ids.has(String(s.payerId)) ? String(s.payerId) : members[0].id;
+    return {
+      version: 1,
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+      onboarded: raw.onboarded === true || entries.length > 0,
+      members: members,
+      settings: {
+        priceCents: clampInt(s.priceCents, 1, 100000, 400),
+        payerId: payerId,
+        mode: s.mode === 'monthly' ? 'monthly' : 'per_use',
+        monthlyFeeCents: clampInt(s.monthlyFeeCents, 0, 1000000, 0)
+      },
+      entries: entries
+    };
+  }
+
+  function summarize(state, key) {
+    const rows = state.members.map(function (m) {
+      return { member: m, count: 0, cents: 0 };
+    });
+    const byId = new Map();
+    for (const r of rows) byId.set(r.member.id, r);
+    let totalCents = 0;
+    let totalCount = 0;
+    for (const e of state.entries) {
+      if (monthKeyOf(e.at) !== key) continue;
+      const r = byId.get(e.memberId);
+      if (!r) continue;
+      r.count += 1;
+      r.cents += e.cents;
+      totalCount += 1;
+      totalCents += e.cents;
+    }
+    return { key: key, rows: rows, totalCents: totalCents, totalCount: totalCount };
+  }
+
+  function settlement(state, key) {
+    const sum = summarize(state, key);
+    const payer = state.members.find(function (m) { return m.id === state.settings.payerId; }) || state.members[0];
+    const mode = state.settings.mode;
+    const monthlyFeeCents = state.settings.monthlyFeeCents;
+    let shares = null;
+    if (mode === 'monthly') {
+      const payerIndex = state.members.findIndex(function (m) { return m.id === payer.id; });
+      shares = splitCents(monthlyFeeCents, state.members.length, payerIndex);
+    }
+    let owedCents = 0;
+    const rows = sum.rows.map(function (r, i) {
+      const shareCents = mode === 'monthly' ? shares[i] : r.cents;
+      const owesCents = r.member.id === payer.id ? 0 : shareCents;
+      owedCents += owesCents;
+      return Object.assign({}, r, { shareCents: shareCents, owesCents: owesCents });
+    });
+    return Object.assign({}, sum, {
+      payer: payer,
+      mode: mode,
+      monthlyFeeCents: monthlyFeeCents,
+      rows: rows,
+      owedCents: owedCents
+    });
+  }
+
+  function settlementText(state, key) {
+    const s = settlement(state, key);
+    const lines = [];
+    lines.push('【洗衣账本】' + monthLabel(key));
+    if (s.mode === 'monthly') {
+      lines.push('包月费 ' + formatMoney(s.monthlyFeeCents) + ' · ' + state.members.length + ' 人均摊');
+      lines.push('本月共 ' + s.totalCount + ' 次');
+    } else {
+      lines.push('单价 ' + formatMoney(state.settings.priceCents) + '/次 · 共 ' + s.totalCount + ' 次 · 合计 ' + formatMoney(s.totalCents));
+    }
+    lines.push('');
+    for (const r of s.rows) lines.push(r.member.name + '：' + r.count + ' 次');
+    lines.push('');
+    if (s.owedCents > 0) {
+      lines.push('由「' + s.payer.name + '」先垫付，应收：');
+      for (const r of s.rows) {
+        if (r.owesCents > 0) lines.push(r.member.name + ' ' + formatMoney(r.owesCents));
+      }
+      lines.push('合计 ' + formatMoney(s.owedCents));
+    } else {
+      lines.push('本月暂无需转账。');
+    }
+    lines.push('');
+    lines.push('—— 月底一次结清，不用每次转钱');
+    return lines.join('\n');
+  }
+
+  function toLocalInputValue(input) {
+    const p = zonedParts(input, {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    });
+    if (!p) return '';
+    return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute;
+  }
+
+  function localInputToIso(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value || ''));
+    if (!m) return null;
+    const iso = m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':00+08:00';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+
+  function dateGroupLabel(key) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key));
+    if (!m) return String(key);
+    const today = dateKeyOf(new Date());
+    if (key === today) return '今天';
+    if (key === dateKeyOf(new Date(Date.now() - 86400000))) return '昨天';
+    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    const weekday = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getUTCDay()];
+    return Number(m[2]) + '月' + Number(m[3]) + '日 ' + weekday;
+  }
+
+  function entryTimeLabel(iso) {
+    const dk = dateKeyOf(iso);
+    if (dk === dateKeyOf(new Date())) return '今天 ' + timeLabel(iso);
+    if (dk === dateKeyOf(new Date(Date.now() - 86400000))) return '昨天 ' + timeLabel(iso);
+    const p = zonedParts(iso, { month: 'numeric', day: 'numeric' });
+    return p ? Number(p.month) + '月' + Number(p.day) + '日 ' + timeLabel(iso) : timeLabel(iso);
+  }
+
+  function initialOf(name) {
+    const s = String(name == null ? '' : name).trim();
+    if (!s) return '?';
+    const roomie = s.match(/^室友\s+(.+)$/);
+    const base = roomie ? roomie[1] : s;
+    return Array.from(base)[0].toUpperCase();
+  }
+
+  function csvCell(value) {
+    const s = String(value == null ? '' : value);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function toCsv(state) {
+    const rows = [['时间', '成员', '金额（元）', '备注']];
+    const list = state.entries.slice().sort(function (a, b) {
+      return new Date(a.at) - new Date(b.at);
+    });
+    for (const e of list) {
+      const m = state.members.find(function (x) { return x.id === e.memberId; });
+      rows.push([
+        dateKeyOf(e.at) + ' ' + timeLabel(e.at),
+        m ? m.name : '?',
+        (e.cents / 100).toFixed(2),
+        e.note || ''
+      ]);
+    }
+    return '\uFEFF' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+  }
+
+  function b64urlEncode(text) {
+    const bytes = new TextEncoder().encode(String(text));
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function b64urlDecode(text) {
+    let s = String(text || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    const binary = atob(s);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function buildInviteUrl(baseUrl, supabaseUrl, key) {
+    const base = String(baseUrl || '').split('#')[0];
+    const payload = b64urlEncode(JSON.stringify({ u: String(supabaseUrl || ''), k: String(key || '') }));
+    return base + '#sync=' + payload;
+  }
+
+  function parseInviteHash(hash) {
+    const s = String(hash || '');
+    if (s.indexOf('#sync=') !== 0) return null;
+    try {
+      const data = JSON.parse(b64urlDecode(s.slice(6)));
+      if (!data || typeof data.u !== 'string' || typeof data.k !== 'string') return null;
+      if (!data.u || !data.k) return null;
+      return { url: data.u, key: data.k };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function cleanRemoteEntry(entry, members) {
+    if (!entry || typeof entry !== 'object') return null;
+    const id = String(entry.id == null ? '' : entry.id).trim().slice(0, 60);
+    const memberId = String(entry.memberId == null ? '' : entry.memberId);
+    if (!id || !members.some(function (m) { return m.id === memberId; })) return null;
+    const cents = Math.round(Number(entry.cents));
+    if (!Number.isFinite(cents) || cents <= 0 || cents > 1000000) return null;
+    const d = new Date(entry.at);
+    if (Number.isNaN(d.getTime())) return null;
+    return {
+      id: id,
+      memberId: memberId,
+      at: d.toISOString(),
+      cents: cents,
+      note: String(entry.note == null ? '' : entry.note).trim().slice(0, 20)
+    };
+  }
+
+  function applyOp(state, op) {
+    if (!op || typeof op !== 'object') return state;
+    if (op.t === 'snapshot') {
+      try {
+        const next = normalizeState(op.state);
+        next.updatedAt = state.updatedAt;
+        return next;
+      } catch (_) {
+        return state;
+      }
+    }
+    if (op.t === 'profile.put') {
+      if (!Array.isArray(op.members) || !op.members.length) return state;
+      try {
+        return normalizeState({
+          createdAt: state.createdAt,
+          onboarded: state.onboarded,
+          members: op.members,
+          settings: op.settings,
+          entries: state.entries
+        });
+      } catch (_) {
+        return state;
+      }
+    }
+    if (op.t === 'entry.put') {
+      const entry = cleanRemoteEntry(op.entry, state.members);
+      if (!entry) return state;
+      const entries = state.entries.slice();
+      const index = entries.findIndex(function (e) { return e.id === entry.id; });
+      if (index >= 0) entries[index] = entry;
+      else entries.push(entry);
+      return Object.assign({}, state, { entries: entries });
+    }
+    if (op.t === 'entry.del') {
+      const id = String(op.id == null ? '' : op.id);
+      if (!id) return state;
+      const entries = state.entries.filter(function (e) { return e.id !== id; });
+      return entries.length === state.entries.length ? state : Object.assign({}, state, { entries: entries });
+    }
+    return state;
+  }
+  /* ===== CORE_END ===== */
+
+  const STORAGE_KEY = 'laundry-ledger.v1';
+  const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+  const $ = function (sel, root) { return (root || document).querySelector(sel); };
+  const $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  const ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"></path>',
+    edit: '<path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"></path>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path>',
+    share: '<circle cx="18" cy="5" r="2.6"></circle><circle cx="6" cy="12" r="2.6"></circle><circle cx="18" cy="19" r="2.6"></circle><path d="M8.4 10.8l7.2-4.1M8.4 13.2l7.2 4.1"></path>',
+    download: '<path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M4 21h16"></path>',
+    upload: '<path d="M12 21V9"></path><path d="M7 14l5-5 5 5"></path><path d="M4 3h16"></path>',
+    trash: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v5M14 11v5"></path>',
+    x: '<path d="M18 6L6 18M6 6l12 12"></path>',
+    check: '<path d="M20 6L9 17l-5-5"></path>',
+    arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"></path>',
+    washer: '<rect x="4" y="3" width="16" height="18" rx="3.2"></rect><circle cx="12" cy="13.2" r="4.1"></circle><path d="M8 6.2h.01M11 6.2h.01"></path><circle cx="12" cy="13.2" r="1.1" fill="currentColor" stroke="none"></circle>',
+    wallet: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H20v14H6.5A2.5 2.5 0 0 1 4 16.5z"></path><path d="M4 8h16"></path><circle cx="16.5" cy="13" r="1.2" fill="currentColor" stroke="none"></circle>'
+  };
+
+  function icon(name, cls) {
+    return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+  }
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function memberById(id) {
+    return state.members.find(function (m) { return m.id === id; }) || null;
+  }
+
+  function memberRows(list) {
+    const map = new Map();
+    for (const row of list) map.set(row.member.id, row);
+    return map;
+  }
+
+  function demoState() {
+    const s = defaultState();
+    s.onboarded = true;
+    const names = ['林浩', '陈默', '阿哲', '小北'];
+    s.members.forEach(function (m, i) { m.name = names[i]; });
+    s.settings.priceCents = 400;
+    s.settings.payerId = 'm1';
+
+    const anchor = zonedParts(Date.now() - 10 * 86400000, { year: 'numeric', month: '2-digit' });
+    demoMonth = anchor.year + '-' + anchor.month;
+    const days = [26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 15, 14, 13, 11, 9, 7];
+    const times = [[19, 20], [18, 5], [21, 30], [12, 10], [9, 40], [20, 15], [22, 0], [8, 30], [19, 10], [16, 45], [11, 20], [13, 0], [21, 50], [10, 5], [23, 10], [14, 35]];
+    const picks = [0, 1, 2, 0, 3, 1, 2, 0, 1, 3, 2, 0, 1, 2, 0, 1];
+    days.forEach(function (day, i) {
+      const at = new Date(demoMonth + '-' + String(day).padStart(2, '0') + 'T' +
+        String(times[i][0]).padStart(2, '0') + ':' + String(times[i][1]).padStart(2, '0') + ':00+08:00').toISOString();
+      s.entries.push({
+        id: uid(),
+        memberId: s.members[picks[i]].id,
+        at: at,
+        cents: 400,
+        note: ''
+      });
+    });
+    return s;
+  }
+
+  const stored = (function () {
+    if (DEMO) return false;
+    try { return !!localStorage.getItem(STORAGE_KEY); } catch (_) { return false; }
+  })();
+
+  let demoMonth = '';
+  let state;
+  if (DEMO) {
+    state = demoState();
+  } else {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      state = raw ? normalizeState(JSON.parse(raw)) : defaultState();
+    } catch (err) {
+      console.warn('读取本地数据失败', err);
+      state = defaultState();
+    }
+  }
+
+  const ui = {
+    view: 'home',
+    month: DEMO ? demoMonth : monthKeyOf(new Date()),
+    sheet: null,
+    editing: null,
+    historyFilter: 'all',
+    flashId: null,
+    toastTimer: null,
+    toastAction: null,
+    closeTimer: null,
+    storageWarned: false
+  };
+
+  let storageOk = true;
+
+  function persist() {
+    if (DEMO) return;
+    try {
+      state.updatedAt = new Date().toISOString();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      storageOk = true;
+    } catch (err) {
+      storageOk = false;
+      if (!ui.storageWarned) {
+        ui.storageWarned = true;
+        showToast('浏览器禁止了本地存储，请及时导出备份');
+      }
+    }
+  }
+
+  /* ---------- optional cloud sync (Supabase) ---------- */
+  const SYNC_KEY = 'laundry-ledger.sync.v1';
+  const OUTBOX_KEY = 'laundry-ledger.outbox.v1';
+  const DEFAULT_SYNC = {
+    url: 'https://hlnwugdoacjtlaftlmsz.supabase.co',
+    key: 'sb_publishable_-StwJPUxFbe7NttEzGCehQ_-Vyad1ca'
+  };
+  const SYNC_SQL = [
+    '-- 洗衣账本 · Supabase 建表（只允许追加，不允许改/删旧操作）',
+    'create table if not exists public.ledger_ops (',
+    '  seq bigint generated by default as identity primary key,',
+    '  id text not null unique,',
+    '  client text not null,',
+    '  op jsonb not null,',
+    '  created_at timestamptz not null default now()',
+    ');',
+    '',
+    'alter table public.ledger_ops enable row level security;',
+    '',
+    'drop policy if exists "ledger can read" on public.ledger_ops;',
+    'create policy "ledger can read" on public.ledger_ops',
+    '  for select to anon using (true);',
+    '',
+    'drop policy if exists "ledger can insert" on public.ledger_ops;',
+    'create policy "ledger can insert" on public.ledger_ops',
+    '  for insert to anon with check (true);',
+    '',
+    'grant usage on schema public to anon;',
+    'grant select, insert on public.ledger_ops to anon;',
+    'do $$',
+    'declare seq_name text;',
+    'begin',
+    "  seq_name := pg_get_serial_sequence('public.ledger_ops', 'seq');",
+    '  if seq_name is not null then',
+    "    execute 'grant usage, select on sequence ' || seq_name || ' to anon';",
+    '  end if;',
+    'end $$;',
+    '',
+    '-- 让 PostgREST 立即刷新表结构缓存',
+    "notify pgrst, 'reload schema';"
+  ].join('\n');
+
+  function loadSyncConfig() {
+    let raw = null;
+    let hasStored = false;
+    try {
+      const stored = localStorage.getItem(SYNC_KEY);
+      hasStored = !!stored;
+      raw = JSON.parse(stored || 'null');
+    } catch (_) { raw = null; }
+    if (!hasStored && /^https?:$/.test(location.protocol)) {
+      return {
+        enabled: true,
+        url: DEFAULT_SYNC.url,
+        key: DEFAULT_SYNC.key,
+        clientId: uid(),
+        lastSeq: 0,
+        lastSync: 0,
+        error: ''
+      };
+    }
+    const cfg = raw && typeof raw === 'object' ? raw : {};
+    return {
+      enabled: cfg.enabled === true && typeof cfg.url === 'string' && !!cfg.url && typeof cfg.key === 'string' && !!cfg.key,
+      url: typeof cfg.url === 'string' ? cfg.url : '',
+      key: typeof cfg.key === 'string' ? cfg.key : '',
+      clientId: typeof cfg.clientId === 'string' && cfg.clientId ? cfg.clientId : uid(),
+      lastSeq: Number(cfg.lastSeq) || 0,
+      lastSync: Number(cfg.lastSync) || 0,
+      error: typeof cfg.error === 'string' ? cfg.error : ''
+    };
+  }
+
+  function saveSyncConfig() {
+    try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch (_) { /* ignore */ }
+  }
+
+  function loadOutbox() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      return raw.filter(function (item) {
+        return item && typeof item.id === 'string' && item.op && typeof item.op === 'object';
+      });
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveOutbox() {
+    try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox)); } catch (_) { /* ignore */ }
+  }
+
+  function cloneState(s) {
+    return JSON.parse(JSON.stringify(s));
+  }
+
+  let sync = loadSyncConfig();
+  let outbox = loadOutbox();
+  let syncBusy = false;
+  let syncTimer = null;
+  let syncSoonTimer = null;
+
+  function refreshSyncBox() {
+    const box = $('#sync-status');
+    if (box) box.innerHTML = syncStatusHtml();
+    const mode = $('#data-mode');
+    if (mode) mode.textContent = sync.enabled ? '本机 + 云端' : '只存在这台手机';
+  }
+
+  function syncAgo() {
+    if (!sync.lastSync) return '还没同步';
+    const seconds = Math.max(0, Math.floor((Date.now() - sync.lastSync) / 1000));
+    if (seconds < 10) return '刚刚同步';
+    if (seconds < 60) return seconds + ' 秒前';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return minutes + ' 分钟前';
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + ' 小时前';
+    return Math.floor(hours / 24) + ' 天前';
+  }
+
+  function syncStatusHtml() {
+    if (DEMO) return '';
+    if (!sync.enabled) {
+      return '<div class="sync-box">' +
+        '<div class="sync-line"><span class="sync-dot"></span><b>未开启</b></div>' +
+        '<p class="fine">现在四台手机各记各的。开启后共用一个云端账本，谁记一笔，其他人几秒内就能看到。</p>' +
+        '<button class="btn soft block" type="button" data-action="open-sync">' + (sync.url ? '重新连接' : '开启云同步') + '</button>' +
+      '</div>';
+    }
+    const err = !!sync.error;
+    return '<div class="sync-box">' +
+      '<div class="sync-line"><span class="sync-dot ' + (err ? 'err' : 'on') + '"></span><b>' + (err ? '同步失败' : '已连接') + '</b>' +
+        '<span class="sync-time">' + esc(syncAgo()) + '</span></div>' +
+      '<p class="fine">云端账本 · 四个人共用' + (outbox.length ? ' · ' + outbox.length + ' 条待上传' : '') + '</p>' +
+      (err ? '<p class="fine sync-error">' + esc(sync.error) + '</p>' : '') +
+      '<div class="sync-actions">' +
+        '<button class="btn soft" type="button" data-action="copy-invite">邀请室友</button>' +
+        '<button class="btn soft" type="button" data-action="sync-now">立即同步</button>' +
+      '</div>' +
+      '<button class="sync-link" type="button" data-action="disconnect-sync">断开同步</button>' +
+    '</div>';
+  }
+
+  function syncSectionHtml() {
+    if (DEMO) return '';
+    return '<section class="group sync-group">' +
+      '<div class="group-head2"><h3>多人同步</h3><span>可选 · 四人共用一个账本</span></div>' +
+      '<div id="sync-status">' + syncStatusHtml() + '</div>' +
+    '</section>';
+  }
+
+  function syncSheetHtml(invite) {
+    const intro = invite
+      ? '<div class="sync-intro"><b>室友邀请你加入共享账本。</b><br>连接后四个人会看到同一本账。你本机现有的 ' + state.entries.length + ' 条记录会被云端账本覆盖，建议先导出备份。</div>'
+      : '<div class="sync-intro"><b>四个人共用一个云端账本。</b><br>先建一个免费的 Supabase 项目（约 10 分钟），把项目网址和 anon public key 填进来。室友不用注册，打开你发过去的邀请链接就能一起记。</div>';
+    const sqlBlock = invite ? '' :
+      '<details class="how"><summary>第一次用：先去 Supabase 建表</summary>' +
+        '<p>1. 打开 <a href="https://supabase.com/dashboard" target="_blank" rel="noopener">supabase.com</a>，注册并新建一个免费项目。</p>' +
+        '<p>2. 左侧 SQL Editor 新建查询，粘贴下面 SQL，点 Run。</p>' +
+        '<pre class="sql">' + esc(SYNC_SQL) + '</pre>' +
+        '<button class="btn soft block sql-copy" type="button" data-action="copy-sync-sql">复制建表 SQL</button>' +
+        '<p>3. Project Settings → API，复制 Project URL 和 anon public key，填到上面。</p>' +
+      '</details>';
+    return sheetHead(invite ? '加入共享账本' : '开启云同步', invite ? '连接后四个人用同一本账' : '可选功能，不开启也能单机用') +
+      intro +
+      '<form id="sync-form" autocomplete="off">' +
+        '<label class="field"><span>Supabase 项目网址</span><input id="sync-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://xxxx.supabase.co" value="' + esc(invite ? invite.url : sync.url) + '" required></label>' +
+        '<label class="field"><span>anon public key</span><textarea id="sync-key" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="eyJhbGciOi..." required>' + esc(invite ? invite.key : sync.key) + '</textarea></label>' +
+        '<p class="form-error" id="sync-error"></p>' +
+        '<button class="btn primary block" type="submit">' + (invite ? '加入共享账本' : '连接并同步') + '</button>' +
+        '<button class="btn ghost block" type="button" data-action="close-sheet">取消</button>' +
+        '<p class="fine">数据存在 Supabase。邀请链接等于账本钥匙，拿到链接的人都能读写，只发宿舍群。</p>' +
+      '</form>' +
+      sqlBlock;
+  }
+
+  function syncErrorMessage(err) {
+    if (!err) return '同步失败';
+    if (err.status === 401 || err.status === 403) return 'Supabase key 不对，或没有表权限。';
+    if (err.status === 404 || err.code === '42P01') return '找不到 ledger_ops 表，请先运行建表 SQL。';
+    if (err.name === 'AbortError') return '连接超时，检查网络后重试。';
+    if (err.message && /Failed to fetch|NetworkError|Load failed/i.test(err.message)) return '连不上 Supabase，检查网址和网络。';
+    return err.message || '同步失败';
+  }
+
+  function normalizeSupabaseUrl(input) {
+    let s = String(input || '').trim();
+    if (!s) return '';
+    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+    try {
+      const u = new URL(s);
+      const local = u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost');
+      if (u.protocol !== 'https:' && !local) return '';
+      return u.origin;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  async function sbRequest(baseUrl, key, path, options) {
+    const opts = options || {};
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
+    const headers = Object.assign({
+      'apikey': key,
+      'Authorization': 'Bearer ' + key,
+      'Content-Type': 'application/json'
+    }, opts.headers || {});
+    try {
+      const res = await fetch(String(baseUrl).replace(/\/+$/, '') + path, {
+        method: opts.method || 'GET',
+        headers: headers,
+        body: opts.body,
+        signal: controller ? controller.signal : undefined
+      });
+      if (!res.ok) {
+        let info = null;
+        try { info = await res.json(); } catch (_) { info = null; }
+        const detail = info && (info.message || info.hint || info.details);
+        const err = new Error(detail || ('HTTP ' + res.status));
+        err.status = res.status;
+        err.code = info && info.code;
+        throw err;
+      }
+      const text = await res.text();
+      if (!text) return null;
+      try { return JSON.parse(text); } catch (_) { return null; }
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function fetchRows(baseUrl, key, fromSeq) {
+    let rows = [];
+    let cursor = Number(fromSeq) || 0;
+    for (let pageNo = 0; pageNo < 100; pageNo++) {
+      const path = '/rest/v1/ledger_ops?select=seq,id,client,op&seq=gt.' + encodeURIComponent(String(cursor)) + '&order=seq.asc&limit=300';
+      const page = await sbRequest(baseUrl, key, path);
+      if (!Array.isArray(page) || !page.length) break;
+      rows = rows.concat(page);
+      const last = Number(page[page.length - 1].seq);
+      if (!Number.isFinite(last) || last <= cursor) break;
+      cursor = last;
+      if (page.length < 300) break;
+    }
+    return rows;
+  }
+
+  function applyRows(rows) {
+    let changed = false;
+    for (const row of rows) {
+      if (!row || !row.op) continue;
+      const next = applyOp(state, row.op);
+      if (next !== state) {
+        state = next;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function latestMonth() {
+    let latest = '';
+    for (const e of state.entries) {
+      const k = monthKeyOf(e.at);
+      if (k > latest) latest = k;
+    }
+    return latest;
+  }
+
+  async function flushOutbox() {
+    let guard = 0;
+    while (outbox.length) {
+      if (++guard > 100) throw new Error('待同步记录太多，请稍后再试');
+      const item = outbox[0];
+      try {
+        await sbRequest(sync.url, sync.key, '/rest/v1/ledger_ops?on_conflict=id', {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=ignore-duplicates,return=minimal' },
+          body: JSON.stringify({ id: item.id, client: sync.clientId, op: item.op })
+        });
+      } catch (err) {
+        if (err.status !== 409) throw err;
+      }
+      outbox.shift();
+      saveOutbox();
+    }
+  }
+
+  async function pullOps() {
+    const rows = await fetchRows(sync.url, sync.key, sync.lastSeq);
+    if (!rows.length) return;
+    const changed = applyRows(rows);
+    const last = Number(rows[rows.length - 1].seq);
+    if (Number.isFinite(last) && last > sync.lastSeq) {
+      sync.lastSeq = last;
+      saveSyncConfig();
+    }
+    if (changed) {
+      if (!state.entries.some(function (e) { return monthKeyOf(e.at) === ui.month; })) {
+        const lm = latestMonth();
+        if (lm) ui.month = lm;
+      }
+      persist();
+      renderAll();
+    }
+  }
+
+  async function syncNow(options) {
+    const opts = options || {};
+    if (!sync.enabled || syncBusy || DEMO) return;
+    syncBusy = true;
+    const hadError = !!sync.error;
+    try {
+      await flushOutbox();
+      await pullOps();
+      sync.lastSync = Date.now();
+      sync.error = '';
+      saveSyncConfig();
+      refreshSyncBox();
+      if (hadError) showToast('云同步已恢复');
+    } catch (err) {
+      sync.error = syncErrorMessage(err);
+      saveSyncConfig();
+      refreshSyncBox();
+      if (!opts.silent || !hadError) showToast('云同步失败：' + sync.error);
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  function scheduleSync(delay) {
+    clearTimeout(syncSoonTimer);
+    syncSoonTimer = setTimeout(function () { syncNow({ silent: true }); }, delay || 100);
+  }
+
+  function syncQueue(op) {
+    if (!sync.enabled || DEMO) return;
+    outbox.push({ id: uid(), op: op });
+    saveOutbox();
+    scheduleSync(120);
+  }
+
+  function startSyncTimer() {
+    if (syncTimer || DEMO) return;
+    syncTimer = setInterval(function () {
+      if (!document.hidden && sync.enabled) syncNow({ silent: true });
+    }, 3000);
+  }
+
+  function disconnectSync() {
+    if (!window.confirm('断开后本机继续可用，但不再和室友同步。云端数据不会删除。')) return;
+    sync.enabled = false;
+    sync.error = '';
+    sync.lastSeq = 0;
+    saveSyncConfig();
+    outbox = [];
+    saveOutbox();
+    refreshSyncBox();
+    showToast('已断开同步，本机数据还在');
+  }
+
+  function copyInviteLink() {
+    if (!sync.enabled) return;
+    if (location.protocol === 'file:') {
+      showToast('请先把网页部署到网址，再生成邀请链接');
+      return;
+    }
+    const link = buildInviteUrl(location.origin + location.pathname, sync.url, sync.key);
+    copyText(link, '邀请链接已复制，发到宿舍群即可');
+  }
+
+  async function handleSyncConnect(form) {
+    const invite = ui.sheet && ui.sheet.invite;
+    const url = normalizeSupabaseUrl($('#sync-url', form).value);
+    const key = String($('#sync-key', form).value || '').trim();
+    const errorBox = $('#sync-error', form);
+    const button = form.querySelector('button[type="submit"]');
+    const label = button.textContent;
+    const fail = function (message) {
+      if (errorBox) errorBox.textContent = message;
+      button.disabled = false;
+      button.textContent = label;
+    };
+    if (errorBox) errorBox.textContent = '';
+    if (!url) {
+      fail('项目网址不对，应该是 https://xxxx.supabase.co');
+      return;
+    }
+    if (!key || key.length < 20) {
+      fail('anon public key 不完整，去 Supabase 的 API 页面复制完整值');
+      return;
+    }
+    button.disabled = true;
+    button.textContent = '连接中…';
+    try {
+      const existing = await sbRequest(url, key, '/rest/v1/ledger_ops?select=seq&limit=1');
+      const hasRows = Array.isArray(existing) && existing.length > 0;
+      if (invite && !hasRows) {
+        fail('对方还没有把账本上传到云端，请让邀请人先打开同步点“立即同步”。');
+        return;
+      }
+      if (hasRows) {
+        const ok = window.confirm('云端已经有账本，连接后会以云端为准，本机现有 ' + state.entries.length + ' 条记录会被覆盖。建议先导出备份。继续？');
+        if (!ok) {
+          fail('');
+          return;
+        }
+        const rows = await fetchRows(url, key, 0);
+        const next = {
+          enabled: true,
+          url: url,
+          key: key,
+          clientId: sync.clientId,
+          lastSeq: 0,
+          lastSync: 0,
+          error: ''
+        };
+        state = defaultState();
+        state.onboarded = false;
+        applyRows(rows);
+        if (state.entries.length) state.onboarded = true;
+        next.lastSeq = rows.length ? Number(rows[rows.length - 1].seq) || 0 : 0;
+        next.lastSync = Date.now();
+        sync = next;
+        saveSyncConfig();
+        outbox = [];
+        saveOutbox();
+        ui.month = latestMonth() || currentMonth();
+        ui.historyFilter = 'all';
+        persist();
+        renderAll();
+      } else {
+        sync = {
+          enabled: true,
+          url: url,
+          key: key,
+          clientId: sync.clientId,
+          lastSeq: 0,
+          lastSync: 0,
+          error: ''
+        };
+        saveSyncConfig();
+        outbox = [];
+        outbox.push({ id: uid(), op: { t: 'snapshot', state: cloneState(state) } });
+        saveOutbox();
+        await flushOutbox();
+        await pullOps();
+        sync.lastSync = Date.now();
+        saveSyncConfig();
+      }
+      closeSheet();
+      renderAll();
+      showToast(invite ? '已加入共享账本' : '已连接云同步，四个人可以一起记了');
+    } catch (err) {
+      fail(syncErrorMessage(err));
+    }
+  }
+
+  function currentMonth() {
+    return monthKeyOf(new Date());
+  }
+
+  function entriesInMonth(key, memberId) {
+    return state.entries.filter(function (e) {
+      return monthKeyOf(e.at) === key && (!memberId || memberId === 'all' || e.memberId === memberId);
+    }).sort(function (a, b) {
+      return new Date(b.at) - new Date(a.at);
+    });
+  }
+
+  function showToast(message, action) {
+    const toast = $('#toast');
+    const msg = $('#toast-msg');
+    const btn = $('#toast-action');
+    if (!toast || !msg || !btn) return;
+    clearTimeout(ui.toastTimer);
+    msg.textContent = message;
+    if (action && typeof action.onClick === 'function') {
+      btn.hidden = false;
+      btn.textContent = action.label || '撤销';
+      ui.toastAction = action.onClick;
+    } else {
+      btn.hidden = true;
+      ui.toastAction = null;
+    }
+    toast.classList.add('show');
+    ui.toastTimer = setTimeout(function () {
+      hideToast();
+    }, action ? 6000 : 2800);
+  }
+
+  function hideToast() {
+    const toast = $('#toast');
+    if (toast) toast.classList.remove('show');
+    ui.toastAction = null;
+    clearTimeout(ui.toastTimer);
+  }
+
+  function haptic() {
+    try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) { /* ignore */ }
+  }
+
+  function renderAll() {
+    renderMonthbar();
+    renderHome();
+    renderSummary();
+    renderHistory();
+    renderTabs();
+  }
+
+  function renderMonthbar() {
+    const label = $('#month-label');
+    const prev = $('#btn-prev');
+    const next = $('#btn-next');
+    if (!label) return;
+    const isCurrent = ui.month === currentMonth();
+    label.innerHTML = esc(monthLabel(ui.month)) + (isCurrent ? '<small>本月</small>' : '');
+    label.setAttribute('aria-label', isCurrent ? '当前是本月' : '回到本月');
+    if (prev) prev.disabled = false;
+    if (next) next.disabled = ui.month >= currentMonth();
+  }
+
+  function renderTabs() {
+    $$('.tab').forEach(function (tab) {
+      const on = tab.dataset.tab === ui.view;
+      tab.classList.toggle('active', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $$('.view').forEach(function (view) {
+      view.hidden = view.id !== 'view-' + ui.view;
+    });
+  }
+
+  function renderHome() {
+    const host = $('#home-content');
+    if (!host) return;
+    const sum = summarize(state, ui.month);
+    const st = settlement(state, ui.month);
+    const isCurrent = ui.month === currentMonth();
+    const avg = state.members.length ? sum.totalCount / state.members.length : 0;
+    const rows = memberRows(sum.rows);
+    const recent = entriesInMonth(ui.month).slice(0, 4);
+    const payerId = st.payer ? st.payer.id : '';
+
+    const cards = state.members.map(function (m) {
+      const r = rows.get(m.id) || { count: 0, cents: 0 };
+      const isPayer = m.id === payerId;
+      return '<div class="member-card' + (ui.flashId === m.id ? ' flash' : '') + '" role="button" tabindex="0" data-action="quick-record" data-id="' + esc(m.id) + '" aria-label="给 ' + esc(m.name) + ' 记一次">' +
+        '<div class="member-top">' +
+          '<span class="avatar" style="--c:' + m.color + ';--cs:' + m.color + '1f">' + esc(initialOf(m.name)) + '</span>' +
+          (isPayer ? '<span class="badge-member">会员</span>' : '') +
+          '<button class="edit-btn" type="button" data-action="open-entry" data-id="' + esc(m.id) + '" aria-label="详细记录 ' + esc(m.name) + '">' + icon('edit') + '</button>' +
+        '</div>' +
+        '<div class="member-name">' + esc(m.name) + '</div>' +
+        '<div class="member-count"><b>' + r.count + '</b><span>次</span><em>' + formatMoney(r.cents) + '</em></div>' +
+      '</div>';
+    }).join('');
+
+    const recentHtml = recent.length ? '<div class="list">' + recent.map(function (e) {
+      const m = memberById(e.memberId);
+      if (!m) return '';
+      return '<div class="row" role="button" tabindex="0" data-action="open-entry" data-entry="' + esc(e.id) + '">' +
+        '<span class="avatar sm" style="--c:' + m.color + ';--cs:' + m.color + '1f">' + esc(initialOf(m.name)) + '</span>' +
+        '<div class="row-main">' +
+          '<div class="row-title"><span>' + esc(m.name) + '</span>' + (e.note ? '<span class="row-note">' + esc(e.note) + '</span>' : '') + '</div>' +
+          '<div class="row-sub">' + esc(entryTimeLabel(e.at)) + '</div>' +
+        '</div>' +
+        '<div class="row-amt">' + formatMoney(e.cents) + '</div>' +
+      '</div>';
+    }).join('') + '</div>' : '';
+
+    host.innerHTML =
+      '<div class="hero">' +
+        '<div class="hero-top"><span>' + (isCurrent ? '本月洗衣' : '历史月份') + '</span><span class="hero-tag">' + state.members.length + ' 人</span></div>' +
+        '<div class="hero-main">' +
+          '<div class="hero-count"><b>' + sum.totalCount + '</b><span>次</span></div>' +
+          '<div class="hero-stats">' +
+            '<div><span>总花费</span><b>' + formatMoney(sum.totalCents) + '</b></div>' +
+            '<div><span>待结算</span><b>' + formatMoney(st.owedCents) + '</b></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hero-foot"><span class="pulse-dot"></span>' + (isCurrent ? '本月人均 ' + avg.toFixed(1) + ' 次 · 点名字就记一笔' : '正在查看历史月份') + '</div>' +
+      '</div>' +
+      '<div class="section-head"><h2>点名字，记一次</h2><button class="link" type="button" data-action="open-new">补记一笔</button></div>' +
+      '<div class="member-grid">' + cards + '</div>' +
+      (!state.onboarded ? '<div class="tip-card"><span class="tip-ic">!</span><div><b>先把名字改一下</b><p>把“室友 A/B/C”换成本名，月底对账更清楚。</p></div><button type="button" data-action="open-settings">去设置</button></div>' : '') +
+      '<div class="section-head"><h2>最近记录</h2><button class="link" type="button" data-action="tab" data-tab="history">全部</button></div>' +
+      (recentHtml || '<div class="empty-card"><div class="empty-ic">' + icon('washer') + '</div><h3>还没有记录</h3><p>上面点一下谁用了洗衣机，<br>就会记下这一次。</p></div>') +
+      '<p class="fine center">' + (sync.enabled ? '已开启云同步 · 数据同时保存在云端和这台手机' : '数据只保存在当前这台手机 · 换手机前先导出备份') + '</p>';
+  }
+
+  function renderSummary() {
+    const host = $('#summary-content');
+    if (!host) return;
+    const sum = summarize(state, ui.month);
+    const st = settlement(state, ui.month);
+    const noData = sum.totalCount === 0 && !(st.mode === 'monthly' && st.monthlyFeeCents > 0);
+
+    if (noData) {
+      host.innerHTML = '<div class="empty-card" style="padding-top:44px;padding-bottom:40px;">' +
+        '<div class="empty-ic">' + icon('wallet') + '</div>' +
+        '<h3>' + monthLabel(ui.month) + '还没有记录</h3>' +
+        '<p>先去记一笔，月底这里会自动算好<br>每个人该付多少。</p>' +
+        '<button class="btn primary" type="button" data-action="tab" data-tab="home">去记一笔</button>' +
+      '</div>';
+      return;
+    }
+
+    const settleRows = st.rows.map(function (r) {
+      const isPayer = r.member.id === st.payer.id;
+      return '<div class="settle-row">' +
+        '<span class="avatar sm" style="--c:' + r.member.color + ';--cs:' + r.member.color + '1f">' + esc(initialOf(r.member.name)) + '</span>' +
+        '<div class="grow"><b>' + esc(r.member.name) + '</b><small>' + r.count + ' 次' + (st.mode === 'monthly' ? ' · 分摊 ' + formatMoney(r.shareCents) : '') + '</small></div>' +
+        (isPayer
+          ? '<span class="settle-owe payer">垫付人</span>'
+          : '<span class="settle-owe' + (r.owesCents === 0 ? ' zero' : '') + '">' + (r.owesCents === 0 ? '—' : formatMoney(r.owesCents)) + '</span>') +
+      '</div>';
+    }).join('');
+
+    const maxCount = Math.max.apply(null, st.rows.map(function (r) { return r.count; }).concat([1]));
+    const bars = st.rows.map(function (r) {
+      const pct = Math.round((r.count / maxCount) * 100);
+      return '<div class="bar-row">' +
+        '<span class="bar-name">' + esc(r.member.name) + '</span>' +
+        '<span class="bar-track"><span class="bar-fill" style="--w:' + pct + '%;--c:' + r.member.color + '"></span></span>' +
+        '<span class="bar-val">' + r.count + ' 次</span>' +
+      '</div>';
+    }).join('');
+
+    const desc = st.mode === 'monthly'
+      ? (st.monthlyFeeCents > 0
+          ? '包月费 ' + formatMoney(st.monthlyFeeCents) + '，' + state.members.length + ' 人均摊；由 <b>' + esc(st.payer.name) + '</b> 先垫付。'
+          : '还没有设置包月费，去设置里补上即可。')
+      : (st.owedCents > 0
+          ? '<b>' + esc(st.payer.name) + '</b> 先垫付了全部次数，其他 ' + (state.members.length - 1) + ' 人按次数转给 TA。'
+          : '本月只有 ' + esc(st.payer.name) + ' 自己用了，暂时不用转账。');
+
+    host.innerHTML =
+      '<div class="card settle-card">' +
+        '<div class="card-head"><h2>本月结算</h2><span class="chip accent">' + (st.mode === 'monthly' ? '包月均摊' : '按次结算') + '</span></div>' +
+        '<div class="settle-amount"><b>' + formatMoney(st.owedCents) + '</b><span>应收</span></div>' +
+        '<p class="settle-desc">' + desc + '</p>' +
+        '<div class="settle-list">' + settleRows + '</div>' +
+        '<div class="btn-row">' +
+          '<button class="btn primary" type="button" data-action="copy-settle">' + icon('copy') + '复制结算单</button>' +
+          '<button class="btn ghost" type="button" data-action="share-settle">' + icon('share') + '分享</button>' +
+        '</div>' +
+        '<p class="fine">月底发到群里，大家各转一次，不用每洗一次就转钱。</p>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-head"><h2>每人用量</h2><span class="chip">共 ' + sum.totalCount + ' 次 · ' + formatMoney(sum.totalCents) + '</span></div>' +
+        '<div style="margin-top:10px">' + bars + '</div>' +
+      '</div>' +
+      '<p class="fine center">结算按' + (st.mode === 'monthly' ? '包月费均摊' : '实际使用次数') + '计算 · 只统计本机记录</p>';
+  }
+
+  function renderHistory() {
+    const host = $('#history-content');
+    if (!host) return;
+    const list = entriesInMonth(ui.month, ui.historyFilter);
+    const allInMonth = entriesInMonth(ui.month);
+    const totalCents = list.reduce(function (n, e) { return n + e.cents; }, 0);
+    const chips = ['<button class="filter-chip' + (ui.historyFilter === 'all' ? ' on' : '') + '" type="button" data-action="filter-history" data-id="all">全部</button>']
+      .concat(state.members.map(function (m) {
+        return '<button class="filter-chip' + (ui.historyFilter === m.id ? ' on' : '') + '" type="button" data-action="filter-history" data-id="' + esc(m.id) + '">' + esc(m.name) + '</button>';
+      })).join('');
+
+    let html = '<div class="filter-row">' + chips + '</div>';
+
+    if (!list.length) {
+      html += '<div class="empty-card"><div class="empty-ic">' + icon('washer') + '</div>' +
+        '<h3>' + (allInMonth.length ? '这个成员本月没有记录' : monthLabel(ui.month) + '还没有记录') + '</h3>' +
+        '<p>' + (allInMonth.length ? '换一个成员看看，或点“全部”。' : '去首页点一下名字，就能记一笔。') + '</p>' +
+        '<button class="btn primary" type="button" data-action="tab" data-tab="home">去记一笔</button></div>';
+      host.innerHTML = html;
+      return;
+    }
+
+    const groups = [];
+    let cur = null;
+    for (const e of list) {
+      const dk = dateKeyOf(e.at);
+      if (!cur || cur.key !== dk) {
+        cur = { key: dk, items: [] };
+        groups.push(cur);
+      }
+      cur.items.push(e);
+    }
+
+    html += groups.map(function (g) {
+      const count = g.items.length;
+      const cents = g.items.reduce(function (n, e) { return n + e.cents; }, 0);
+      const rows = g.items.map(function (e) {
+        const m = memberById(e.memberId);
+        if (!m) return '';
+        return '<div class="row" role="button" tabindex="0" data-action="open-entry" data-entry="' + esc(e.id) + '">' +
+          '<span class="time-col">' + esc(timeLabel(e.at)) + '</span>' +
+          '<span class="avatar xs" style="--c:' + m.color + ';--cs:' + m.color + '1f">' + esc(initialOf(m.name)) + '</span>' +
+          '<div class="row-main"><div class="row-title"><span>' + esc(m.name) + '</span>' + (e.note ? '<span class="row-note">' + esc(e.note) + '</span>' : '') + '</div></div>' +
+          '<div class="row-amt">' + formatMoney(e.cents) + '</div>' +
+        '</div>';
+      }).join('');
+      return '<div class="group-head"><span>' + esc(dateGroupLabel(g.key)) + '</span><span>' + count + ' 次 · ' + formatMoney(cents) + '</span></div>' +
+        '<div class="list">' + rows + '</div>';
+    }).join('');
+
+    html += '<div class="history-total"><span>' + (ui.historyFilter === 'all' ? '本月合计' : '筛选合计') + '</span><b>' + list.length + ' 次 · ' + formatMoney(totalCents) + '</b></div>';
+    html += '<p class="fine center">轻点任意一条可以修改金额、时间或删除</p>';
+    host.innerHTML = html;
+  }
+
+  /* ---------- sheets ---------- */
+  function openSheet(kind, data) {
+    clearTimeout(ui.closeTimer);
+    hideToast();
+    ui.sheet = Object.assign({ kind: kind }, data || {});
+    renderSheet();
+    const layer = $('#sheet-layer');
+    if (!layer) return;
+    layer.hidden = false;
+    document.body.classList.add('sheet-open');
+    requestAnimationFrame(function () {
+      layer.classList.add('open');
+      const sheet = $('.sheet', layer);
+      if (sheet) sheet.focus({ preventScroll: true });
+    });
+  }
+
+  function closeSheet() {
+    const layer = $('#sheet-layer');
+    if (!layer || layer.hidden) return;
+    layer.classList.remove('open');
+    document.body.classList.remove('sheet-open');
+    ui.sheet = null;
+    ui.editing = null;
+    clearTimeout(ui.closeTimer);
+    ui.closeTimer = setTimeout(function () {
+      layer.hidden = true;
+      const content = $('#sheet-content');
+      if (content) content.innerHTML = '';
+    }, 280);
+  }
+
+  function renderSheet() {
+    const content = $('#sheet-content');
+    if (!content || !ui.sheet) return;
+    if (ui.sheet.kind === 'settings') {
+      content.innerHTML = settingsSheetHtml(!!ui.sheet.welcome);
+    } else if (ui.sheet.kind === 'sync') {
+      content.innerHTML = syncSheetHtml(ui.sheet.invite || null);
+    } else {
+      content.innerHTML = entrySheetHtml(ui.sheet.entry || null, ui.sheet.memberId || null);
+    }
+  }
+
+  function sheetHead(title, subtitle) {
+    return '<div class="sheet-head"><div><h2>' + esc(title) + '</h2>' + (subtitle ? '<p>' + esc(subtitle) + '</p>' : '') + '</div>' +
+      '<button class="sheet-close" type="button" data-action="close-sheet" aria-label="关闭">' + icon('x') + '</button></div>';
+  }
+
+  function settingsSheetHtml(welcome) {
+    const s = state.settings;
+    const memberInputs = state.members.map(function (m, i) {
+      return '<div class="member-edit-row">' +
+        '<span class="avatar sm" style="--c:' + m.color + ';--cs:' + m.color + '1f">' + esc(initialOf(m.name)) + '</span>' +
+        '<input class="member-name-input" maxlength="10" value="' + esc(m.name) + '" aria-label="成员 ' + (i + 1) + ' 的名字" autocomplete="off">' +
+        (m.id === s.payerId ? '<span class="badge-member">会员</span>' : '') +
+      '</div>';
+    }).join('');
+
+    const payerOptions = state.members.map(function (m) {
+      return '<option value="' + esc(m.id) + '"' + (m.id === s.payerId ? ' selected' : '') + '>' + esc(m.name) + '</option>';
+    }).join('');
+
+    return sheetHead(welcome ? '先设置一下' : '设置', welcome ? '填好名字和价格，就能开始记了' : '改完记得保存') +
+      (welcome ? '<div class="welcome"><h2>四个人，一本账</h2><p>每次启动洗衣机，点一下使用人的名字；月底把结算单发到群里，大家转一次钱。不用每洗一次就转账。</p><div class="mini-steps"><span>① 填名字</span><span>② 每次点一下</span><span>③ 月底一键结算</span></div></div>' : '') +
+      '<form id="settings-form" autocomplete="off">' +
+        '<section class="group">' +
+          '<div class="group-head2"><h3>成员</h3><span>改成本名，方便对账</span></div>' +
+          '<div>' + memberInputs + '</div>' +
+          '<p class="fine">会员账号在谁的手机上，就把谁设为下面“先垫付的人”。</p>' +
+        '</section>' +
+        '<section class="group">' +
+          '<div class="group-head2"><h3>计费</h3><span>按你们洗衣机的实际价格</span></div>' +
+          '<label class="field"><span>每次单价（元）</span><input id="set-price" type="number" inputmode="decimal" min="0.01" step="0.01" value="' + ((s.priceCents || 0) / 100).toFixed(2) + '" required></label>' +
+          '<div class="field"><span>结算方式</span><div class="seg">' +
+            '<label><input type="radio" name="mode" value="per_use"' + (s.mode === 'per_use' ? ' checked' : '') + '><span>按次结算</span></label>' +
+            '<label><input type="radio" name="mode" value="monthly"' + (s.mode === 'monthly' ? ' checked' : '') + '><span>包月均摊</span></label>' +
+          '</div></div>' +
+          '<label class="field" id="monthly-field"' + (s.mode === 'monthly' ? '' : ' hidden') + '><span>包月费（元/月）</span><input id="set-monthly" type="number" inputmode="decimal" min="0" step="0.01" value="' + ((s.monthlyFeeCents || 0) / 100).toFixed(2) + '"></label>' +
+          '<label class="field"><span>先垫付的人（会员账号）</span><select id="set-payer">' + payerOptions + '</select></label>' +
+        '</section>' +
+        (welcome ? '' :
+          '<section class="group">' +
+            '<div class="group-head2"><h3>数据</h3><span id="data-mode">' + (sync.enabled ? '本机 + 云端' : '只存在这台手机') + '</span></div>' +
+            '<div class="data-grid">' +
+              '<button class="btn soft" type="button" data-action="export-json">' + icon('download') + '导出备份</button>' +
+              '<button class="btn soft" type="button" data-action="export-csv">' + icon('download') + '导出 CSV</button>' +
+              '<button class="btn soft" type="button" data-action="import-json">' + icon('upload') + '导入备份</button>' +
+              '<button class="btn soft danger-text" type="button" data-action="reset">' + icon('trash') + '清空数据</button>' +
+            '</div>' +
+            '<p class="fine">换手机或清理浏览器前，先导出 JSON 备份。导入会覆盖当前数据，请谨慎操作。</p>' +
+          '</section>' +
+          '<details class="how"><summary>使用说明</summary>' +
+            '<p>1. 每次启动洗衣机，点一下使用人的卡片，就记下这一次。</p>' +
+            '<p>2. 点错了：在底部提示条点“撤销”，或到“明细”里点那条记录删掉。</p>' +
+            '<p>3. 月底打开“月结”，点“复制结算单”发到宿舍群，大家各转一次。</p>' +
+            '<p>4. 这个工具只记账，不会启动洗衣机，也不会读取卓鹿物联的账号。</p>' +
+          '</details>') +
+        (welcome ? '' : syncSectionHtml()) +
+        '<button class="btn primary block" type="submit">' + (welcome ? '开始记账' : '保存设置') + '</button>' +
+        (welcome ? '' : '<button class="btn ghost block" type="button" data-action="close-sheet">取消</button>') +
+      '</form>';
+  }
+
+  function entrySheetHtml(entry, memberId) {
+    const selected = entry ? entry.memberId : (memberId || state.settings.payerId);
+    const validSelected = state.members.some(function (m) { return m.id === selected; }) ? selected : state.members[0].id;
+    const amount = entry ? (entry.cents / 100).toFixed(2) : ((state.settings.priceCents || 0) / 100).toFixed(2);
+    const time = toLocalInputValue(entry ? entry.at : new Date().toISOString());
+    const note = entry ? entry.note : '';
+
+    const picks = state.members.map(function (m) {
+      return '<label class="pick"><input type="radio" name="member" value="' + esc(m.id) + '"' + (m.id === validSelected ? ' checked' : '') + '>' +
+        '<span class="pick-inner"><span class="avatar xs" style="--c:' + m.color + ';--cs:' + m.color + '1f">' + esc(initialOf(m.name)) + '</span><span class="name">' + esc(m.name) + '</span></span></label>';
+    }).join('');
+
+    return sheetHead(entry ? '修改这一笔' : '补记一笔', entry ? '改完点保存' : '适合补录之前忘了记的') +
+      '<form id="entry-form" autocomplete="off">' +
+        '<div class="field"><span>谁用的</span><div class="member-picks">' + picks + '</div></div>' +
+        '<label class="field"><span>金额（元）</span><input id="entry-amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="' + amount + '" required></label>' +
+        '<label class="field"><span>时间</span><input id="entry-time" type="datetime-local" value="' + esc(time) + '" required></label>' +
+        '<label class="field"><span>备注（可选）</span><input id="entry-note" maxlength="20" placeholder="标准洗 / 快洗 / 脱水" value="' + esc(note) + '"></label>' +
+        '<button class="btn primary block" type="submit">' + (entry ? '保存修改' : '记下这一笔') + '</button>' +
+        (entry ? '<button class="btn ghost block danger-text" type="button" data-action="delete-entry" data-id="' + esc(entry.id) + '">' + icon('trash') + '删除这笔</button>' : '') +
+      '</form>';
+  }
+
+  /* ---------- actions ---------- */
+  function switchTab(tab) {
+    if (!tab || tab === ui.view) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    ui.view = tab;
+    renderAll();
+    window.scrollTo(0, 0);
+  }
+
+  function setMonth(delta) {
+    const next = shiftMonth(ui.month, delta);
+    if (delta > 0 && next > currentMonth()) return;
+    ui.month = next;
+    renderAll();
+  }
+
+  function quickRecord(id) {
+    const m = memberById(id);
+    if (!m) return;
+    const entry = {
+      id: uid(),
+      memberId: id,
+      at: new Date().toISOString(),
+      cents: state.settings.priceCents,
+      note: ''
+    };
+    state.entries.push(entry);
+    ui.month = monthKeyOf(entry.at);
+    persist();
+    syncQueue({ t: 'entry.put', entry: JSON.parse(JSON.stringify(entry)) });
+    ui.flashId = id;
+    renderAll();
+    haptic();
+    const money = state.settings.mode === 'per_use' ? ' · ' + formatMoney(entry.cents) : '';
+    showToast('已给 ' + m.name + ' 记 1 次' + money, {
+      label: '撤销',
+      onClick: function () {
+        state.entries = state.entries.filter(function (e) { return e.id !== entry.id; });
+        persist();
+        syncQueue({ t: 'entry.del', id: entry.id });
+        renderAll();
+        showToast('已撤销');
+      }
+    });
+    setTimeout(function () {
+      if (ui.flashId === id) {
+        ui.flashId = null;
+        const cards = $$('.member-card');
+        for (const card of cards) {
+          if (card.dataset.id === id) card.classList.remove('flash');
+        }
+      }
+    }, 500);
+  }
+
+  function openEntrySheet(options) {
+    const opts = options || {};
+    const entry = opts.entryId ? state.entries.find(function (e) { return e.id === opts.entryId; }) : null;
+    if (opts.entryId && !entry) {
+      showToast('这条记录已经不存在了');
+      return;
+    }
+    openSheet('entry', {
+      entry: entry,
+      memberId: opts.memberId || (entry ? entry.memberId : state.settings.payerId)
+    });
+  }
+
+  function deleteEntry(id) {
+    const index = state.entries.findIndex(function (e) { return e.id === id; });
+    if (index < 0) {
+      closeSheet();
+      showToast('这条记录已经不存在了');
+      return;
+    }
+    const removed = state.entries[index];
+    state.entries.splice(index, 1);
+    persist();
+    syncQueue({ t: 'entry.del', id: removed.id });
+    closeSheet();
+    renderAll();
+    showToast('已删除 1 条记录', {
+      label: '撤销',
+      onClick: function () {
+        state.entries.splice(Math.min(index, state.entries.length), 0, removed);
+        persist();
+        syncQueue({ t: 'entry.put', entry: JSON.parse(JSON.stringify(removed)) });
+        renderAll();
+        showToast('已恢复');
+      }
+    });
+  }
+
+  function saveEntry(form) {
+    const member = form.querySelector('input[name="member"]:checked');
+    if (!member) {
+      showToast('先选一下是谁用的');
+      return;
+    }
+    const amountInput = form.querySelector('#entry-amount');
+    const timeInput = form.querySelector('#entry-time');
+    const noteInput = form.querySelector('#entry-note');
+    const yuan = parseFloat(amountInput.value);
+    const cents = Math.round(yuan * 100);
+    if (!Number.isFinite(cents) || cents <= 0) {
+      showToast('请输入大于 0 的金额');
+      amountInput.focus();
+      return;
+    }
+    if (cents > 1000000) {
+      showToast('金额太大了，检查一下');
+      return;
+    }
+    const at = localInputToIso(timeInput.value);
+    if (!at) {
+      showToast('时间格式不对');
+      timeInput.focus();
+      return;
+    }
+    const note = String(noteInput.value || '').trim().slice(0, 20);
+    const editing = ui.sheet && ui.sheet.entry;
+    let savedEntry;
+
+    if (editing) {
+      const target = state.entries.find(function (e) { return e.id === editing.id; });
+      if (!target) {
+        closeSheet();
+        showToast('这条记录已经不存在了');
+        return;
+      }
+      target.memberId = member.value;
+      target.cents = cents;
+      target.at = at;
+      target.note = note;
+      savedEntry = target;
+    } else {
+      savedEntry = {
+        id: uid(),
+        memberId: member.value,
+        at: at,
+        cents: cents,
+        note: note
+      };
+      state.entries.push(savedEntry);
+    }
+    ui.month = monthKeyOf(at);
+    ui.flashId = member.value;
+    persist();
+    syncQueue({ t: 'entry.put', entry: JSON.parse(JSON.stringify(savedEntry)) });
+    closeSheet();
+    renderAll();
+    showToast(editing ? '已保存修改' : '已记下这一笔');
+  }
+
+  function saveSettings(form) {
+    const inputs = $$('.member-name-input', form);
+    const names = inputs.map(function (input) { return input.value.trim(); });
+    if (names.some(function (n) { return !n; })) {
+      showToast('名字不能为空');
+      return;
+    }
+    if (new Set(names).size !== names.length) {
+      showToast('名字不要重复，不然对账会乱');
+      return;
+    }
+    const priceYuan = parseFloat($('#set-price', form).value);
+    const priceCents = Math.round(priceYuan * 100);
+    if (!Number.isFinite(priceCents) || priceCents <= 0) {
+      showToast('单价要大于 0');
+      return;
+    }
+    const modeInput = form.querySelector('input[name="mode"]:checked');
+    const mode = modeInput ? modeInput.value : 'per_use';
+    const monthlyYuan = parseFloat($('#set-monthly', form).value || '0');
+    const monthlyCents = Math.round((Number.isFinite(monthlyYuan) ? monthlyYuan : 0) * 100);
+    if (mode === 'monthly' && monthlyCents <= 0) {
+      showToast('包月模式要填包月费');
+      $('#set-monthly', form).focus();
+      return;
+    }
+    const payerId = $('#set-payer', form).value;
+    if (!state.members.some(function (m) { return m.id === payerId; })) {
+      showToast('垫付人不存在');
+      return;
+    }
+    state.members.forEach(function (m, i) { m.name = names[i]; });
+    state.settings.priceCents = priceCents;
+    state.settings.mode = mode;
+    state.settings.monthlyFeeCents = monthlyCents;
+    state.settings.payerId = payerId;
+    const wasWelcome = ui.sheet && ui.sheet.welcome;
+    state.onboarded = true;
+    persist();
+    syncQueue({ t: 'profile.put', members: cloneState(state.members), settings: cloneState(state.settings) });
+    closeSheet();
+    renderAll();
+    showToast(wasWelcome ? '设置好了，点名字开始记吧' : '设置已保存');
+  }
+
+  function copyText(text, successText) {
+    const done = function () { showToast(successText || '已复制，可以直接发群里'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done); });
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  function fallbackCopy(text, done) {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.left = '-9999px';
+    area.style.top = '0';
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    try {
+      if (document.execCommand('copy')) done();
+      else showToast('复制失败，请长按文字选择');
+    } catch (_) {
+      showToast('复制失败，请长按文字选择');
+    }
+    area.remove();
+  }
+
+  function shareSettlement() {
+    const text = settlementText(state, ui.month);
+    if (navigator.share) {
+      navigator.share({ title: '洗衣账本 ' + monthLabel(ui.month), text: text }).catch(function (err) {
+        if (!err || err.name !== 'AbortError') copyText(text);
+      });
+    } else {
+      copyText(text);
+    }
+  }
+
+  function downloadFile(filename, content, type) {
+    const blob = new Blob([content], { type: type || 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function exportJson() {
+    const payload = {
+      app: 'laundry-ledger',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: state
+    };
+    downloadFile('洗衣账本备份-' + dateKeyOf(new Date()) + '.json', JSON.stringify(payload, null, 2), 'application/json');
+    showToast('备份已导出，保存到“文件”里');
+  }
+
+  function exportCsv() {
+    downloadFile('洗衣账本明细-' + dateKeyOf(new Date()) + '.csv', toCsv(state), 'text/csv;charset=utf-8');
+    showToast('CSV 已导出');
+  }
+
+  function resetData() {
+    const message = sync.enabled
+      ? '清空所有记录和设置？云端账本也会被一起清空，其他室友下次同步就看不到旧记录了。建议先导出备份。'
+      : '清空所有记录和设置？此操作不可恢复，建议先导出备份。';
+    if (!window.confirm(message)) return;
+    state = defaultState();
+    ui.month = currentMonth();
+    ui.historyFilter = 'all';
+    persist();
+    if (sync.enabled) {
+      outbox = [];
+      saveOutbox();
+      syncQueue({ t: 'snapshot', state: cloneState(state) });
+    }
+    closeSheet();
+    renderAll();
+    setTimeout(function () { openSheet('settings', { welcome: true }); }, 320);
+  }
+
+  function handleImport(file) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      let next;
+      try {
+        const parsed = JSON.parse(String(reader.result || ''));
+        next = normalizeState(parsed.data || parsed);
+      } catch (err) {
+        showToast('导入失败：不是有效的备份文件');
+        return;
+      }
+      const message = sync.enabled
+        ? '导入 ' + next.entries.length + ' 条记录，会覆盖本机和云端账本。继续？'
+        : '导入 ' + next.entries.length + ' 条记录，会覆盖当前所有数据。继续？';
+      if (!window.confirm(message)) return;
+      state = next;
+      state.onboarded = true;
+      ui.month = currentMonth();
+      ui.historyFilter = 'all';
+      persist();
+      if (sync.enabled) {
+        outbox = [];
+        saveOutbox();
+        syncQueue({ t: 'snapshot', state: cloneState(state) });
+      }
+      closeSheet();
+      renderAll();
+      showToast('导入成功，共 ' + state.entries.length + ' 条记录');
+    };
+    reader.onerror = function () { showToast('读取文件失败'); };
+    reader.readAsText(file);
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click', function (event) {
+    const target = event.target.closest('[data-action]');
+    if (!target) return;
+    const action = target.dataset.action;
+
+    switch (action) {
+      case 'tab':
+        switchTab(target.dataset.tab);
+        break;
+      case 'quick-record':
+        quickRecord(target.dataset.id);
+        break;
+      case 'open-entry':
+        openEntrySheet({ entryId: target.dataset.entry || null, memberId: target.dataset.id || null });
+        break;
+      case 'open-new':
+        openEntrySheet({});
+        break;
+      case 'open-settings':
+        openSheet('settings', { welcome: !state.onboarded });
+        break;
+      case 'open-sync':
+        openSheet('sync', {});
+        break;
+      case 'sync-now':
+        syncNow({});
+        break;
+      case 'copy-invite':
+        copyInviteLink();
+        break;
+      case 'disconnect-sync':
+        disconnectSync();
+        break;
+      case 'copy-sync-sql':
+        copyText(SYNC_SQL, '建表 SQL 已复制');
+        break;
+      case 'close-sheet':
+        closeSheet();
+        break;
+      case 'prev-month':
+        setMonth(-1);
+        break;
+      case 'next-month':
+        setMonth(1);
+        break;
+      case 'this-month':
+        if (ui.month !== currentMonth()) {
+          ui.month = currentMonth();
+          renderAll();
+        }
+        break;
+      case 'filter-history':
+        ui.historyFilter = target.dataset.id || 'all';
+        renderHistory();
+        break;
+      case 'copy-settle':
+        copyText(settlementText(state, ui.month));
+        break;
+      case 'share-settle':
+        shareSettlement();
+        break;
+      case 'export-json':
+        exportJson();
+        break;
+      case 'export-csv':
+        exportCsv();
+        break;
+      case 'import-json':
+        $('#import-file').click();
+        break;
+      case 'reset':
+        resetData();
+        break;
+      case 'delete-entry':
+        deleteEntry(target.dataset.id);
+        break;
+      case 'toast-action': {
+        const fn = ui.toastAction;
+        hideToast();
+        if (fn) fn();
+        break;
+      }
+      default:
+        break;
+    }
+  });
+
+  document.addEventListener('submit', function (event) {
+    if (event.target.id === 'entry-form') {
+      event.preventDefault();
+      saveEntry(event.target);
+    } else if (event.target.id === 'settings-form') {
+      event.preventDefault();
+      saveSettings(event.target);
+    } else if (event.target.id === 'sync-form') {
+      event.preventDefault();
+      handleSyncConnect(event.target);
+    }
+  });
+
+  document.addEventListener('change', function (event) {
+    if (event.target.name === 'mode') {
+      const field = $('#monthly-field');
+      if (field) field.hidden = event.target.value !== 'monthly';
+    }
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && ui.sheet) closeSheet();
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[role="button"][data-action]')) {
+      event.preventDefault();
+      event.target.click();
+    }
+  });
+
+  const importInput = $('#import-file');
+  if (importInput) {
+    importInput.addEventListener('change', function () {
+      const file = importInput.files && importInput.files[0];
+      importInput.value = '';
+      if (file) handleImport(file);
+    });
+  }
+
+  window.addEventListener('storage', function (event) {
+    if (event.key !== STORAGE_KEY || DEMO) return;
+    try {
+      if (event.newValue) {
+        state = normalizeState(JSON.parse(event.newValue));
+        renderAll();
+      }
+    } catch (_) { /* ignore */ }
+  });
+
+  renderAll();
+  startSyncTimer();
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && sync.enabled) syncNow({ silent: true });
+  });
+  if (sync.enabled && !DEMO) scheduleSync(900);
+
+  const invite = parseInviteHash(location.hash);
+  if (invite && !DEMO) {
+    if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(function () { openSheet('sync', { invite: invite }); }, 420);
+  } else if (!stored && !DEMO && !sync.enabled) {
+    setTimeout(function () { openSheet('settings', { welcome: true }); }, 420);
+  }
+})();
+</script>
+</body>
+</html>
